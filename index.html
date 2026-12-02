@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control remoto</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px;
+      font-family: "Helvetica Neue", system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 50% 30%, #2b2d33 0%, #121316 60%, #0a0a0c 100%);
+      color: #e8e8ea;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ---------- Cuerpo del control ---------- */
+    .control {
+      width: 230px;
+      padding: 28px 26px 34px;
+      border-radius: 60px;
+      background: linear-gradient(160deg, #3a3c43 0%, #1d1e22 45%, #141518 100%);
+      box-shadow:
+        inset 1px 1px 0 rgba(255,255,255,0.12),
+        inset -1px -1px 0 rgba(0,0,0,0.6),
+        0 30px 60px rgba(0,0,0,0.6),
+        0 8px 18px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 26px;
+      position: relative;
+    }
+
+    /* Brillo sutil en el borde */
+    .control::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(120deg, rgba(255,255,255,0.08), transparent 35%);
+      pointer-events: none;
+    }
+
+    /* ---------- LED ---------- */
+    .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #3a1a1a;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+      transition: background 0.1s, box-shadow 0.1s;
+    }
+    .led.on {
+      background: #ff4b4b;
+      box-shadow: 0 0 8px #ff4b4b, 0 0 16px rgba(255,75,75,0.6);
+    }
+
+    /* ---------- Pantalla ---------- */
+    .pantalla {
+      width: 100%;
+      height: 54px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #07080a, #0f1114);
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.82rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #6f7480;
+      transition: color 0.2s, text-shadow 0.2s;
+      overflow: hidden;
+      position: relative;
+    }
+    .pantalla.ok   { color: #4ee38a; text-shadow: 0 0 10px rgba(78,227,138,0.6); }
+    .pantalla.mal  { color: #ff5c5c; text-shadow: 0 0 10px rgba(255,92,92,0.6); }
+    .pantalla.scan { color: #5fa8ff; text-shadow: 0 0 10px rgba(95,168,255,0.6); }
+
+    /* Línea de escaneo */
+    .pantalla .linea {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 40px;
+      left: -50px;
+      background: linear-gradient(90deg, transparent, rgba(95,168,255,0.35), transparent);
+      opacity: 0;
+    }
+    .pantalla.scan .linea {
+      opacity: 1;
+      animation: barrido 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes barrido {
+      from { left: -50px; }
+      to   { left: calc(100% + 10px); }
+    }
+
+    /* ---------- Botones ---------- */
+    .botones {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .boton {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      position: relative;
+      background: linear-gradient(145deg, #2c2e34, #18191c);
+      box-shadow:
+        inset 1px 1px 1px rgba(255,255,255,0.1),
+        inset -2px -2px 4px rgba(0,0,0,0.5),
+        0 6px 12px rgba(0,0,0,0.6),
+        0 0 0 6px #121316,
+        0 0 0 7px rgba(255,255,255,0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s, box-shadow 0.08s;
+      user-select: none;
+    }
+
+    .boton:active,
+    .boton.presionado {
+      transform: scale(0.95);
+      box-shadow:
+        inset 2px 2px 6px rgba(0,0,0,0.7),
+        inset -1px -1px 1px rgba(255,255,255,0.05),
+        0 2px 4px rgba(0,0,0,0.6),
+        0 0 0 6px #121316,
+        0 0 0 7px rgba(255,255,255,0.05);
+    }
+
+    /* Aro de color */
+    .boton::after {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--color);
+      opacity: 0.55;
+      transition: opacity 0.15s, box-shadow 0.15s;
+    }
+    .boton:active::after,
+    .boton.presionado::after {
+      opacity: 1;
+      box-shadow: 0 0 14px var(--color), inset 0 0 10px var(--color);
+    }
+
+    .boton svg {
+      width: 34px;
+      height: 34px;
+      stroke: var(--color);
+      stroke-width: 2.4;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 0 4px var(--color));
+    }
+
+    .correcto   { --color: #4ee38a; }
+    .incorrecto { --color: #ff5c5c; }
+    .escanear   { --color: #5fa8ff; }
+
+    .etiqueta {
+      font-size: 0.62rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #7c818c;
+      margin-top: -12px;
+    }
+
+    /* ---------- Marca ---------- */
+    .marca {
+      font-size: 0.7rem;
+      letter-spacing: 0.45em;
+      color: #5a5e67;
+      font-weight: 300;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="control">
+    <div class="led" id="led"></div>
+
+    <div class="pantalla" id="pantalla">
+      <span class="linea"></span>
+      <span id="texto">Listo</span>
+    </div>
+
+    <div class="botones">
+      <button class="boton correcto" onclick="correcto(this)" aria-label="Correcto">
+        <svg viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7"/></svg>
+      </button>
+      <span class="etiqueta">Correcto</span>
+
+      <button class="boton incorrecto" onclick="incorrecto(this)" aria-label="Incorrecto">
+        <svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+      <span class="etiqueta">Incorrecto</span>
+
+      <button class="boton escanear" onclick="escanear(this)" aria-label="Escanear">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 8V5a1 1 0 0 1 1-1h3"/>
+          <path d="M16 4h3a1 1 0 0 1 1 1v3"/>
+          <path d="M20 16v3a1 1 0 0 1-1 1h-3"/>
+          <path d="M8 20H5a1 1 0 0 1-1-1v-3"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+        </svg>
+      </button>
+      <span class="etiqueta">Escanear</span>
+    </div>
+
+    <div class="marca">REMOTE</div>
+  </div>
+
+  <script>
+    // ---------- Audio (Web Audio API, sin archivos externos) ----------
+    let ctx;
+    function audio() {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+
+    function nota(freq, inicio, dur, tipo = "sine", vol = 0.3) {
+      const c = audio();
+      const t = c.currentTime + inicio;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = tipo;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain).connect(c.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    }
+
+    // ---------- Pantalla y LED ----------
+    const pantalla = document.getElementById("pantalla");
+    const texto = document.getElementById("texto");
+    const led = document.getElementById("led");
+    let timer;
+    let ocupado = false;
+
+    function mostrar(msg, clase, ms) {
+      clearTimeout(timer);
+      pantalla.className = "pantalla " + clase;
+      texto.textContent = msg;
+      led.classList.add("on");
+      timer = setTimeout(() => {
+        pantalla.className = "pantalla";
+        texto.textContent = "Listo";
+        led.classList.remove("on");
+      }, ms);
+    }
+
+    function pulsar(btn, ms = 150) {
+      btn.classList.add("presionado");
+      setTimeout(() => btn.classList.remove("presionado"), ms);
+    }
+
+    // ---------- Correcto ----------
+    function correcto(btn) {
+      if (ocupado) return;
+      pulsar(btn);
+      mostrar("Correcto", "ok", 1200);
+      nota(880, 0, 0.15, "sine", 0.35);
+      nota(1318.5, 0.12, 0.35, "sine", 0.35);
+    }
+
+    // ---------- Incorrecto ----------
+    function incorrecto(btn) {
+      if (ocupado) return;
+      pulsar(btn);
+      mostrar("Incorrecto", "mal", 1200);
+      const c = audio();
+      const t = c.currentTime;
+      [0, 0.25].forEach(d => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(200, t + d);
+        osc.frequency.linearRampToValueAtTime(140, t + d + 0.22);
+        gain.gain.setValueAtTime(0.25, t + d);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + d + 0.24);
+        osc.connect(gain).connect(c.destination);
+        osc.start(t + d);
+        osc.stop(t + d + 0.25);
+      });
+    }
+
+    // ---------- Escaneando ----------
+    function escanear(btn) {
+      if (ocupado) return;
+      ocupado = true;
+      const dur = 2.4;
+      btn.classList.add("presionado");
+      mostrar("Escaneando", "scan", dur * 1000);
+
+      const c = audio();
+      const t = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = "sine";
+      const ciclos = 3, paso = dur / ciclos;
+      for (let i = 0; i < ciclos; i++) {
+        osc.frequency.setValueAtTime(400, t + i * paso);
+        osc.frequency.linearRampToValueAtTime(1200, t + i * paso + paso / 2);
+        osc.frequency.linearRampToValueAtTime(400, t + (i + 1) * paso);
+      }
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.15, t + 0.05);
+      gain.gain.setValueAtTime(0.15, t + dur - 0.1);
+      gain.gain.linearRampToValueAtTime(0, t + dur);
+      osc.connect(gain).connect(c.destination);
+      osc.start(t);
+      osc.stop(t + dur);
+
+      for (let b = 0; b < dur - 0.1; b += 0.2) nota(1800, b, 0.05, "square", 0.08);
+
+      setTimeout(() => {
+        btn.classList.remove("presionado");
+        ocupado = false;
+      }, dur * 1000);
+    }
+  </script>
+</body>
+</html>
